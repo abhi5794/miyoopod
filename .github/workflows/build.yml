@@ -1,24 +1,4 @@
-name: Build MiyooPod (Custom Path)
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout fork
-        uses: actions/checkout@v4
-
-      - name: Point MiyooPod to Podcasts folder
-        run: |
-          find src updater -type f -name '*.go' \
-            -exec sed -i 's|/mnt/SDCARD/Media/Music|/mnt/SDCARD/Media/Podcasts|g' {} +
-
-      - name: Build MiyooPod ARM binary (Debian Buster / glibc 2.28)
+- name: Build MiyooPod ARM binary (Debian Buster / glibc 2.28)
         run: |
           docker run --rm -v "$PWD:/work" -w /work debian:buster bash -euxc '
             echo "Acquire::Check-Valid-Until false;" > /etc/apt/apt.conf.d/99-no-check-valid
@@ -29,27 +9,26 @@ jobs:
             apt-get install -y --no-install-recommends \
               ca-certificates curl git make \
               gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \
-              libsdl2-dev:armhf libsdl2-mixer-dev:armhf
+              libsdl2-dev:armhf
 
             curl -fsSL https://go.dev/dl/go1.22.10.linux-amd64.tar.gz | tar -C /usr/local -xz
             export PATH="/usr/local/go/bin:$PATH"
 
-            mkdir -p /root/include
-            ln -s /usr/include/SDL2 /root/include/SDL2
-            ln -s /usr/lib/arm-linux-gnueabihf /root/lib
+            mkdir -p /root/include /root/lib
+            ln -sf /usr/include/SDL2 /root/include/SDL2
 
-            grep -rn "cgo" src/ || true
+            for d in /work/libs /work/App/MiyooPod/libs; do
+              [ -d "$d" ] && cp -av "$d"/. /root/lib/
+            done
+            find /root/lib -mindepth 2 \( -type f -o -type l \) -name "*.so*" -exec mv -n {} /root/lib/ \;
+
+            for lib in SDL2 SDL2_mixer; do
+              if [ ! -e "/root/lib/lib${lib}.so" ]; then
+                target=$(ls /root/lib/lib${lib}-2.0.so* /root/lib/lib${lib}.so* 2>/dev/null | head -n 1 || true)
+                [ -n "$target" ] && ln -sf "$(basename "$target")" "/root/lib/lib${lib}.so"
+              fi
+            done
+
+            ls -la /root/lib
             make go
           '
-
-      - name: Package MiyooPod.zip
-        run: |
-          sudo chown -R "$(id -u):$(id -g)" App/MiyooPod
-          cd App
-          zip -r ../MiyooPod-Podcasts.zip MiyooPod
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MiyooPod-Podcasts
-          path: MiyooPod-Podcasts.zip
