@@ -1,4 +1,24 @@
-- name: Build MiyooPod ARM binary (Debian Buster / glibc 2.28)
+name: Build MiyooPod (Custom Path)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Point MiyooPod to Podcasts folder
+        run: |
+          find src updater -type f -name '*.go' \
+            -exec sed -i 's|/mnt/SDCARD/Media/Music|/mnt/SDCARD/Media/Podcasts|g' {} +
+
+      - name: Build MiyooPod ARM binary (Debian Buster / glibc 2.28)
         run: |
           docker run --rm -v "$PWD:/work" -w /work debian:buster bash -euxc '
             echo "Acquire::Check-Valid-Until false;" > /etc/apt/apt.conf.d/99-no-check-valid
@@ -32,3 +52,15 @@
             ls -la /root/lib
             make go
           '
+
+      - name: Package MiyooPod.zip
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" App/MiyooPod
+          cd App
+          zip -r ../MiyooPod-Podcasts.zip MiyooPod
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiyooPod-Podcasts
+          path: MiyooPod-Podcasts.zip
