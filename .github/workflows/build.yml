@@ -34,8 +34,11 @@ jobs:
             curl -fsSL https://go.dev/dl/go1.22.10.linux-amd64.tar.gz | tar -C /usr/local -xz
             export PATH="/usr/local/go/bin:$PATH"
 
-            mkdir -p /root/include /root/lib
-            ln -sf /usr/include/SDL2 /root/include/SDL2
+            mkdir -p /root/include/SDL2 /root/lib
+            cp -a /usr/include/SDL2/. /root/include/SDL2/
+            curl -fsSL https://raw.githubusercontent.com/libsdl-org/SDL_mixer/release-2.8.0/include/SDL_mixer.h \
+              -o /root/include/SDL2/SDL_mixer.h
+            grep -E "Mix_MusicDuration|Mix_GetMusicPosition" /root/include/SDL2/SDL_mixer.h
 
             for d in /work/libs /work/App/MiyooPod/libs; do
               [ -d "$d" ] && cp -av "$d"/. /root/lib/
