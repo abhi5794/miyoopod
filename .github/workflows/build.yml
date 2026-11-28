@@ -1,0 +1,46 @@
+name: Build MiyooPod (Custom Path)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install ARM32 cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev-armhf-cross zip
+          
+      - name: Point MiyooPod to Podcasts folder
+        run: |
+          find src updater -type f -name '*.go' \
+            -exec sed -i 's|/mnt/SDCARD/Media/Music|/mnt/SDCARD/Media/Podcasts|g' {} +
+
+      - name: Build MiyooPod ARM binary
+        run: make go
+
+      - name: Build MiyooPod ARM binary
+        run: make go
+
+      - name: Package MiyooPod.zip
+        run: |
+          cd App
+          zip -r ../MiyooPod-Podcasts.zip MiyooPod
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiyooPod-Podcasts
+          path: MiyooPod-Podcasts.zip
